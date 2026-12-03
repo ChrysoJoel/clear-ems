@@ -1,0 +1,5 @@
+# Verification
+
+The generation environment has Java 21 and Node 22 but no Maven or Docker executable, and outbound dependency downloads failed DNS resolution. Therefore the Maven dependency resolution, Java compilation against Spring dependencies, JUnit/MockMvc tests, npm install, Vite production build, Docker build, database runtime and end-to-end browser flows were not executed. No test-pass or deployment claim is made. A lockfile is not fabricated; generate and commit `frontend/package-lock.json` after the first successful `npm install`, then use `npm ci` in CI and Docker if desired.
+
+Java 21 compiler parser accepted all 33 Java source/test files (syntax only). The TypeScript tool parsed and transpiled all 10 JavaScript/JSX files (this is a syntax check, not a Vite build). YAML, JSON and POM XML were parsed successfully. ZIP integrity was checked during packaging. See the README for the exact local build and test commands. The CI workflow is configured to run actual checks after push, not merely syntax checks. The MySQL configuration is optional and has not been runtime-verified.

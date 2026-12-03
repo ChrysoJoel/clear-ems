@@ -1,0 +1,10 @@
+.env
+.env.*
+!.env.example
+**/target/
+**/node_modules/
+**/dist/
+**/data/
+.idea/
+*.iml
+.DS_Store

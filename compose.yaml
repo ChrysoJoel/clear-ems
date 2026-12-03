@@ -1,0 +1,13 @@
+services:
+  app:
+    build: .
+    ports:
+      - "8080:8080"
+    environment:
+      APP_DEMO_ONLY: ${APP_DEMO_ONLY:-false}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-local-admin-123}
+      HR_PASSWORD: ${HR_PASSWORD:-local-hr-123}
+    volumes:
+      - clear_data:/app/data
+volumes:
+  clear_data:

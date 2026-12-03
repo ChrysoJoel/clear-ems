@@ -1,0 +1,25 @@
+server:
+  port: ${PORT:8080}
+  error:
+    include-message: never
+spring:
+  datasource:
+    url: ${DB_URL:jdbc:h2:file:./data/clear-ems;MODE=MySQL;DB_CLOSE_ON_EXIT=FALSE}
+    username: ${DB_USER:sa}
+    password: ${DB_PASSWORD:}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: update
+  jackson:
+    default-property-inclusion: non_null
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+app:
+  demo-only: ${APP_DEMO_ONLY:false}
+  seed-data: ${APP_SEED_DATA:true}
+  admin-password: ${ADMIN_PASSWORD:local-admin-123}
+  hr-password: ${HR_PASSWORD:local-hr-123}

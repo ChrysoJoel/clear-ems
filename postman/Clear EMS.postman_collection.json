@@ -1,0 +1,207 @@
+{
+  "info": {
+    "name": "Clear EMS",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "basic",
+    "basic": [
+      {
+        "key": "username",
+        "value": "{{username}}",
+        "type": "string"
+      },
+      {
+        "key": "password",
+        "value": "{{password}}",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080/api"
+    },
+    {
+      "key": "username",
+      "value": "admin"
+    },
+    {
+      "key": "password",
+      "value": "local-admin-123"
+    },
+    {
+      "key": "employeeId",
+      "value": "1"
+    },
+    {
+      "key": "departmentId",
+      "value": "1"
+    },
+    {
+      "key": "leaveId",
+      "value": "1"
+    }
+  ],
+  "item": [
+    {
+      "name": "Check login",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/auth/me"
+      }
+    },
+    {
+      "name": "Dashboard",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/dashboard"
+      }
+    },
+    {
+      "name": "List departments",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/departments"
+      }
+    },
+    {
+      "name": "Create department",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/departments",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Operations\"\n}"
+        }
+      }
+    },
+    {
+      "name": "Edit department",
+      "request": {
+        "method": "PUT",
+        "url": "{{baseUrl}}/departments/{{departmentId}}",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Operations team\"\n}"
+        }
+      }
+    },
+    {
+      "name": "List employees",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/employees?page=0&size=8"
+      }
+    },
+    {
+      "name": "Get employee",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/employees/{{employeeId}}"
+      }
+    },
+    {
+      "name": "Create employee",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/employees",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"firstName\": \"Alex\",\n  \"lastName\": \"Sample\",\n  \"email\": \"alex@example.test\",\n  \"jobTitle\": \"Developer\",\n  \"salary\": 50000,\n  \"joiningDate\": \"2025-01-01\",\n  \"departmentId\": {{departmentId}},\n  \"active\": true\n}"
+        }
+      }
+    },
+    {
+      "name": "Update employee",
+      "request": {
+        "method": "PUT",
+        "url": "{{baseUrl}}/employees/{{employeeId}}",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"firstName\": \"Alex\",\n  \"lastName\": \"Sample\",\n  \"email\": \"alex@example.test\",\n  \"jobTitle\": \"Senior Developer\",\n  \"salary\": 60000,\n  \"joiningDate\": \"2025-01-01\",\n  \"departmentId\": {{departmentId}},\n  \"active\": true\n}"
+        }
+      }
+    },
+    {
+      "name": "List leaves",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/leaves"
+      }
+    },
+    {
+      "name": "Submit leave",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/leaves",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"employeeId\": {{employeeId}},\n  \"startDate\": \"2027-01-10\",\n  \"endDate\": \"2027-01-12\",\n  \"reason\": \"Personal\"\n}"
+        }
+      }
+    },
+    {
+      "name": "Approve leave",
+      "request": {
+        "method": "PATCH",
+        "url": "{{baseUrl}}/leaves/{{leaveId}}/decision",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"status\": \"APPROVED\"\n}"
+        }
+      }
+    },
+    {
+      "name": "Deactivate employee",
+      "request": {
+        "method": "DELETE",
+        "url": "{{baseUrl}}/employees/{{employeeId}}"
+      }
+    },
+    {
+      "name": "Delete unused department",
+      "request": {
+        "method": "DELETE",
+        "url": "{{baseUrl}}/departments/{{departmentId}}"
+      }
+    }
+  ]
+}
