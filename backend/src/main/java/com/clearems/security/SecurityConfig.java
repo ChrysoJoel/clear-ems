@@ -9,12 +9,26 @@ import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.*;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.web.authentication.logout.LogoutFilter;
 import org.springframework.security.web.access.intercept.AuthorizationFilter;
 import org.springframework.security.web.savedrequest.NullRequestCache;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 @Configuration
 public class SecurityConfig {
+
+  // Session requests must not share the mutable context cleared by LogoutFilter.
+  static final class RequestContext extends OncePerRequestFilter {
+    @Override
+    protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
+        throws IOException, ServletException {
+      var local = SecurityContextHolder.createEmptyContext();
+      local.setAuthentication(SecurityContextHolder.getContext().getAuthentication());
+      SecurityContextHolder.setContext(local);
+      chain.doFilter(request, response);
+    }
+  }
 
   @Bean
   PasswordEncoder encoder() {
@@ -32,6 +46,7 @@ public class SecurityConfig {
         )
       )
       .requestCache(c -> c.requestCache(new NullRequestCache()))
+      .addFilterBefore(new RequestContext(), LogoutFilter.class)
       .logout(c -> c.logoutUrl("/api/logout").logoutSuccessHandler((r, s, a) -> s.setStatus(204)))
       .exceptionHandling(c ->
         c
@@ -44,7 +59,11 @@ public class SecurityConfig {
             throws IOException, ServletException
           {
             if (accounts.stale()) {
-              if (r.getSession(false) != null) r.getSession().invalidate();
+              var session = r.getSession(false);
+              if (session != null) {
+                try { session.invalidate(); }
+                catch (IllegalStateException alreadyInvalidated) { /* Concurrent sign-out. */ }
+              }
               s.setStatus(401);
               return;
             }

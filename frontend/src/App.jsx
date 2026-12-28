@@ -74,6 +74,8 @@ function Workspace({ user, enter, theme }) {
     [error, E] = useState(""),
     [busy, B] = useState(false),
     [rev, R] = useState(0),
+    [loadedRevision, loaded] = useState(-1),
+    [leaving, setLeaving] = useState(false),
     [route, G] = useState(["Overview", {}]),
     [collapsed, C] = useState(false),
     [mobile, M] = useState(false),
@@ -104,7 +106,8 @@ function Workspace({ user, enter, theme }) {
       .then((x) => {
         if (live) A(x);
       })
-      .catch((e) => live && E(e.message));
+      .catch((e) => live && E(e.message))
+      .finally(() => { if (live) loaded(rev); });
     return () => {
       live = false;
     };
@@ -139,6 +142,7 @@ function Workspace({ user, enter, theme }) {
     }
   }
   async function exit() {
+    setLeaving(true);
     if (!demo) await api.post("/logout").catch(() => location.reload());
     enter(null);
   }
@@ -168,7 +172,7 @@ function Workspace({ user, enter, theme }) {
           <footer>
             <b>{user.username}</b>
             <small>{role} · v2.0</small>
-            <button title="Sign out" onClick={exit}>
+            <button title="Sign out" disabled={busy || loadedRevision !== rev || leaving} onClick={exit}>
               <LogOut />
               <span>Sign out</span>
             </button>
