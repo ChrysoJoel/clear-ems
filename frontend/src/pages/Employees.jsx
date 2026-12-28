@@ -3,6 +3,7 @@ import { useApp, Modal, Table, Form, Input, Avatar, Export } from "../components
 import { money, Status } from "../components/Common";
 import { name } from "../model";
 import { api } from "../services/api";
+const ImportEmployees = React.lazy(() => import("./ImportEmployees.jsx"));
 export function Profile({ employee }) {
   const { own, people, filter, demo, go, admin, run } = useApp();
   const p = employee || people.find((x) => x.id === filter.id) || people[0];
@@ -90,6 +91,7 @@ export function Org() {
   return <section className="panel">{people.length ? tree(0) : "No employees yet."}</section>;
 }
 export default function Employees() {
+  const [importing, setImporting] = useState(false);
   const { people, depts, go, filter, demo, today } = useApp();
   const [q, Q] = useState(""),
     [term, T] = useState(""),
@@ -141,6 +143,12 @@ export default function Employees() {
             Active: p.active,
           }))}
         />
+        {!demo && <button onClick={() => setImporting(true)}>Import employees</button>}
+        {!demo && importing && (
+          <React.Suspense fallback={<span>Loading…</span>}>
+            <ImportEmployees close={() => setImporting(false)} />
+          </React.Suspense>
+        )}
         {!demo && (
           <button className="primary" onClick={() => F({})}>
             Add employee
