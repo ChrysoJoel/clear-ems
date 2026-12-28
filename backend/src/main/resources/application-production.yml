@@ -1,0 +1,30 @@
+spring:
+  datasource:
+    url: ${LIVE_JDBC_URL}
+    username: ${LIVE_DB_USER}
+    password: ${LIVE_DB_PASSWORD}
+    hikari:
+      minimum-idle: 0
+      maximum-pool-size: 4
+      idle-timeout: 60000
+      connection-timeout: 30000
+  flyway:
+    locations: classpath:db/pg
+    baseline-on-migrate: false
+  jpa:
+    hibernate:
+      ddl-auto: none
+server:
+  servlet:
+    session:
+      cookie:
+        secure: true
+management:
+  health:
+    db:
+      enabled: false
+logging:
+  level:
+    org.hibernate.engine.jdbc.spi.SqlExceptionHelper: OFF
+    org.hibernate.orm.jdbc.error: OFF
+    org.springframework.web: WARN

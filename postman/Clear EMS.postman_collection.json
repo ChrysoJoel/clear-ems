@@ -1,22 +1,7 @@
 {
   "info": {
-    "name": "Clear EMS",
+    "name": "Clear EMS 2.0",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
-  },
-  "auth": {
-    "type": "basic",
-    "basic": [
-      {
-        "key": "username",
-        "value": "{{username}}",
-        "type": "string"
-      },
-      {
-        "key": "password",
-        "value": "{{password}}",
-        "type": "string"
-      }
-    ]
   },
   "variable": [
     {
@@ -25,11 +10,11 @@
     },
     {
       "key": "username",
-      "value": "admin"
+      "value": ""
     },
     {
       "key": "password",
-      "value": "local-admin-123"
+      "value": ""
     },
     {
       "key": "employeeId",
@@ -45,6 +30,63 @@
     }
   ],
   "item": [
+    {
+      "name": "Start session",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/auth/csrf"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.environment.set(\"csrf\",pm.response.json().token);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Sign in",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/auth/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"username\":\"{{username}}\",\"password\":\"{{password}}\" }"
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "X-CSRF-TOKEN",
+            "value": "{{csrf}}"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Refresh CSRF after login",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/auth/csrf"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.environment.set(\"csrf\",pm.response.json().token);"
+            ]
+          }
+        }
+      ]
+    },
     {
       "name": "Check login",
       "request": {
@@ -75,6 +117,10 @@
           {
             "key": "Content-Type",
             "value": "application/json"
+          },
+          {
+            "key": "X-CSRF-TOKEN",
+            "value": "{{csrf}}"
           }
         ],
         "body": {
@@ -92,6 +138,10 @@
           {
             "key": "Content-Type",
             "value": "application/json"
+          },
+          {
+            "key": "X-CSRF-TOKEN",
+            "value": "{{csrf}}"
           }
         ],
         "body": {
@@ -123,6 +173,10 @@
           {
             "key": "Content-Type",
             "value": "application/json"
+          },
+          {
+            "key": "X-CSRF-TOKEN",
+            "value": "{{csrf}}"
           }
         ],
         "body": {
@@ -140,6 +194,10 @@
           {
             "key": "Content-Type",
             "value": "application/json"
+          },
+          {
+            "key": "X-CSRF-TOKEN",
+            "value": "{{csrf}}"
           }
         ],
         "body": {
@@ -164,6 +222,10 @@
           {
             "key": "Content-Type",
             "value": "application/json"
+          },
+          {
+            "key": "X-CSRF-TOKEN",
+            "value": "{{csrf}}"
           }
         ],
         "body": {
@@ -181,6 +243,10 @@
           {
             "key": "Content-Type",
             "value": "application/json"
+          },
+          {
+            "key": "X-CSRF-TOKEN",
+            "value": "{{csrf}}"
           }
         ],
         "body": {
@@ -193,14 +259,51 @@
       "name": "Deactivate employee",
       "request": {
         "method": "DELETE",
-        "url": "{{baseUrl}}/employees/{{employeeId}}"
+        "url": "{{baseUrl}}/employees/{{employeeId}}",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "X-CSRF-TOKEN",
+            "value": "{{csrf}}"
+          }
+        ]
       }
     },
     {
       "name": "Delete unused department",
       "request": {
         "method": "DELETE",
-        "url": "{{baseUrl}}/departments/{{departmentId}}"
+        "url": "{{baseUrl}}/departments/{{departmentId}}",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "X-CSRF-TOKEN",
+            "value": "{{csrf}}"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Sign out",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/logout",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "X-CSRF-TOKEN",
+            "value": "{{csrf}}"
+          }
+        ]
       }
     }
   ]

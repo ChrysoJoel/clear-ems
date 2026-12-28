@@ -8,3 +8,13 @@
 .idea/
 *.iml
 .DS_Store
+*.pem
+*.key
+*.p12
+*.log
+*.dump
+*.mv.db
+*.trace.db
+**/outbox/
+**/credentials*
+**/secrets/

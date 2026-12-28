@@ -1,0 +1,16 @@
+ALTER TABLE employees ADD COLUMN manager_id BIGINT;
+ALTER TABLE employees ADD COLUMN phone VARCHAR(30);
+ALTER TABLE employees ADD CONSTRAINT fk_manager FOREIGN KEY(manager_id) REFERENCES employees(id);
+ALTER TABLE leave_requests ADD COLUMN category VARCHAR(12) DEFAULT 'Casual' NOT NULL;
+ALTER TABLE leave_requests ADD COLUMN feedback VARCHAR(250);
+ALTER TABLE leave_requests ADD COLUMN cancelled BOOLEAN DEFAULT FALSE NOT NULL;
+CREATE INDEX leave_window ON leave_requests(employee_id,start_date,end_date);
+CREATE TABLE accounts(login VARCHAR(160) PRIMARY KEY, digest VARCHAR(100), authority VARCHAR(12) NOT NULL, enabled BOOLEAN NOT NULL, employee_id BIGINT UNIQUE, revision BIGINT DEFAULT 0 NOT NULL, ticket VARCHAR(64) UNIQUE, expires BIGINT, FOREIGN KEY(employee_id) REFERENCES employees(id));
+CREATE TABLE punches(employee_id BIGINT NOT NULL, work_day DATE NOT NULL, arrived BIGINT NOT NULL, departed BIGINT, late BOOLEAN NOT NULL, PRIMARY KEY(employee_id,work_day), FOREIGN KEY(employee_id) REFERENCES employees(id));
+CREATE INDEX punch_day ON punches(work_day);
+CREATE TABLE events(id BIGINT AUTO_INCREMENT PRIMARY KEY, happened BIGINT NOT NULL, actor VARCHAR(160) NOT NULL, action_name VARCHAR(160) NOT NULL);
+CREATE TABLE notices(id BIGINT AUTO_INCREMENT PRIMARY KEY, recipient VARCHAR(160) NOT NULL, body VARCHAR(250) NOT NULL, created BIGINT NOT NULL, seen BOOLEAN DEFAULT FALSE NOT NULL);
+CREATE INDEX inbox ON notices(recipient,id);
+CREATE TABLE policy(id INT PRIMARY KEY, organization VARCHAR(80), zone VARCHAR(60), cutoff VARCHAR(5), casual INT, sick INT, earned INT);
+INSERT INTO policy VALUES(1,'Clear EMS','Asia/Kolkata','09:30',12,10,15);
+INSERT INTO accounts(login,authority,enabled,employee_id) SELECT lower(email),'EMPLOYEE',active,id FROM employees;
