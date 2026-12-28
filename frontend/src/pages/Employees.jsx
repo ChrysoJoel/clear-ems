@@ -1,65 +1,283 @@
-import React, { useEffect, useState } from 'react';
-import { Empty, Field, Notice, Status, money } from '../components/Common.jsx';
-const blank = { firstName: '', lastName: '', email: '', jobTitle: '', salary: '', joiningDate: '', departmentId: '', active: true };
-export default function Employees({ api, role }) {
-    const canWrite = role !== 'DEMO';
-    const [data, setData] = useState(null);
-    const [departments, setDepartments] = useState([]);
-    const [search, setSearch] = useState('');
-    const [department, setDepartment] = useState('');
-    const [active, setActive] = useState('');
-    const [sort, setSort] = useState('id');
-    const [direction, setDirection] = useState('asc');
-    const [page, setPage] = useState(0);
-    const [refresh, setRefresh] = useState(0);
-    const [error, setError] = useState('');
-    const [message, setMessage] = useState('');
-    const [form, setForm] = useState(null);
-    const [editing, setEditing] = useState(null);
-    const [busy, setBusy] = useState(false);
-    useEffect(() => { api.get('/departments').then(setDepartments).catch(e => setError(e.message)); }, [api]);
-    useEffect(() => {
-        let ignore = false;
-        const params = new URLSearchParams({ search, page, size: 8, sort, direction });
-        if (department)
-            params.set('departmentId', department);
-        if (active)
-            params.set('active', active);
-        api.get(`/employees?${params}`).then(result => { if (!ignore) {
-            setData(result);
-            if (page > 0 && page >= result.totalPages)
-                setPage(Math.max(0, result.totalPages - 1));
-        } }).catch(e => { if (!ignore)
-            setError(e.message); });
-        return () => { ignore = true; };
-    }, [api, search, department, active, page, sort, direction, refresh]);
-    function open(employee) { setError(''); setEditing(employee?.id ?? null); setForm(employee ? { ...employee } : { ...blank }); }
-    function set(key, value) { setForm(old => ({ ...old, [key]: value })); }
-    async function save(e) { e.preventDefault(); setBusy(true); setError(''); setMessage(''); try {
-        const payload = { firstName: form.firstName, lastName: form.lastName, email: form.email, jobTitle: form.jobTitle, salary: Number(form.salary), joiningDate: form.joiningDate, departmentId: Number(form.departmentId), active: form.active };
-        if (editing)
-            await api.put(`/employees/${editing}`, payload);
-        else
-            await api.post('/employees', payload);
-        setForm(null);
-        setMessage('Employee saved.');
-        setRefresh(n => n + 1);
-    }
-    catch (e) {
-        setError(e.message);
-    }
-    finally {
-        setBusy(false);
-    } }
-    async function deactivate(employee) { if (!window.confirm(`Deactivate ${employee.firstName} ${employee.lastName}?`))
-        return; setError(''); setMessage(''); try {
-        await api.remove(`/employees/${employee.id}`);
-        setMessage('Employee deactivated.');
-        setRefresh(n => n + 1);
-    }
-    catch (e) {
-        setError(e.message);
-    } }
-    return <><div className="page-head"><div><p className="eyebrow">PEOPLE</p><h1>Employees</h1><p className="muted">Search and manage employee records.</p></div>{canWrite && <button className="primary" onClick={() => open(null)}>+ Add employee</button>}</div><Notice error={error} message={message}/>{form && <section className="panel"><h2>{editing ? 'Edit employee' : 'New employee'}</h2><form onSubmit={save}><div className="form-grid">{[['First name', 'firstName'], ['Last name', 'lastName'], ['Email', 'email'], ['Job title', 'jobTitle'], ['Monthly salary (INR)', 'salary'], ['Joining date', 'joiningDate']].map(([label, key]) => <Field key={key} label={label}><input required type={key === 'email' ? 'email' : key === 'salary' ? 'number' : key === 'joiningDate' ? 'date' : 'text'} min={key === 'salary' ? 0 : undefined} step={key === 'salary' ? '0.01' : undefined} value={form[key]} onChange={e => set(key, e.target.value)}/></Field>)}<Field label="Department"><select required value={form.departmentId} onChange={e => set('departmentId', e.target.value)}><option value="">Select department</option>{departments.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}</select></Field><Field label="Status"><select value={String(form.active)} onChange={e => set('active', e.target.value === 'true')}><option value="true">Active</option><option value="false">Inactive</option></select></Field></div><div className="actions"><button className="primary" disabled={busy}>Save employee</button><button type="button" className="secondary" onClick={() => setForm(null)}>Cancel</button></div></form></section>}
-  <section className="panel"><div className="filters"><input aria-label="Search employees" placeholder="Search name, email or EMP ID" value={search} onChange={e => { setSearch(e.target.value); setPage(0); }}/><select aria-label="Filter department" value={department} onChange={e => { setDepartment(e.target.value); setPage(0); }}><option value="">All departments</option>{departments.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}</select><select aria-label="Filter status" value={active} onChange={e => { setActive(e.target.value); setPage(0); }}><option value="">All statuses</option><option value="true">Active</option><option value="false">Inactive</option></select><select aria-label="Sort field" value={sort} onChange={e => { setSort(e.target.value); setPage(0); }}><option value="id">Employee ID</option><option value="firstName">First name</option><option value="salary">Salary</option><option value="joiningDate">Joining date</option></select><button className="secondary" onClick={() => { setDirection(d => d === 'asc' ? 'desc' : 'asc'); setPage(0); }}>{direction === 'asc' ? 'Ascending ↑' : 'Descending ↓'}</button></div>{data ? <><div className="table-scroll"><table><thead><tr>{['Employee ID', 'Employee', 'Department', 'Designation', 'Monthly salary', 'Status', ...(canWrite ? ['Actions'] : [])].map(h => <th key={h}>{h}</th>)}</tr></thead><tbody>{data.content.map(e => <tr key={e.id}><td className="code">{e.employeeCode}</td><td><strong>{e.firstName} {e.lastName}</strong><small>{e.email}</small></td><td>{e.departmentName}</td><td>{e.jobTitle}</td><td>{money(e.salary)}</td><td><Status value={e.active ? 'Active' : 'Inactive'}/></td>{canWrite && <td><div className="actions"><button className="text-button" onClick={() => open(e)}>Edit</button>{role === 'ADMIN' && e.active && <button className="text-button danger" onClick={() => deactivate(e)}>Deactivate</button>}</div></td>}</tr>)}</tbody></table></div>{!data.content.length && <Empty />}<div className="pagination"><span>{data.totalElements} records · Page {data.totalPages ? page + 1 : 0} of {data.totalPages}</span><div className="actions"><button className="secondary" disabled={page === 0} onClick={() => setPage(p => p - 1)}>Previous</button><button className="secondary" disabled={page + 1 >= data.totalPages} onClick={() => setPage(p => p + 1)}>Next</button></div></div></> : !error && <p>Loading employees…</p>}</section></>;
+import React, { useState, useEffect } from "react";
+import { useApp, Modal, Table, Form, Input, Avatar, Export } from "../components/UI";
+import { money, Status } from "../components/Common";
+import { name } from "../model";
+import { api } from "../services/api";
+export function Profile({ employee }) {
+  const { own, people, filter, demo, go, admin, run } = useApp();
+  const p = employee || people.find((x) => x.id === filter.id) || people[0];
+  if (!p) return <p>Employee unavailable.</p>;
+  return (
+    <section className="panel">
+      <Avatar p={p} />
+      <h2>{name(p)}</h2>
+      <p>
+        {p.employeeCode} · {p.jobTitle} · {p.departmentName}
+      </p>
+      <p>
+        {p.email} · {p.phone || "No phone"}
+      </p>
+      <p>
+        Joined {p.joiningDate} · {money(p.salary)} / month
+      </p>
+      <Status value={p.active ? "Active" : "Inactive"} />
+      {employee && <button onClick={() => go("Profile", { id: p.id })}>Open full profile ↗</button>}
+      {own && !demo && (
+        <Form submit={(v) => api.put("/self/profile", v)}>
+          <Input id="phone" title="Phone" value={p.phone} required={false} maxLength={30} />
+        </Form>
+      )}
+      {!own && !demo && (
+        <>
+          <Form
+            label="Update reporting line"
+            submit={(v) =>
+              api.put("/employees/" + p.id + "/manager", { managerId: Number(v.managerId) || null })
+            }
+          >
+            <Input
+              title="Manager"
+              id="managerId"
+              value={p.managerId || ""}
+              required={false}
+              options={[
+                [0, "No manager"],
+                ...people.filter((x) => x.id !== p.id).map((x) => [x.id, name(x)]),
+              ]}
+            />
+          </Form>
+          <button onClick={() => go("Employees", { edit: p.id })}>Edit employee</button>
+          {admin && (
+            <button
+              className="danger"
+              onClick={() => {
+                if (
+                  confirm(
+                    p.active
+                      ? "Deactivate this employee?"
+                      : "Permanently delete this inactive employee and account? Linked records block deletion.",
+                  )
+                )
+                  run(async () => {
+                    await api.remove((p.active ? "/employees/" : "/admin/erase/") + p.id);
+                    go("Employees");
+                  });
+              }}
+            >
+              {p.active ? "Deactivate" : "Delete permanently"}
+            </button>
+          )}
+        </>
+      )}
+    </section>
+  );
+}
+export function Org() {
+  const { people, go } = useApp();
+  function tree(id) {
+    return people
+      .filter((p) => (p.managerId || 0) === id)
+      .map((p) => (
+        <details key={p.id} open>
+          <summary>
+            {name(p)} · {p.jobTitle}
+          </summary>
+          <button onClick={() => go("Profile", { id: p.id })}>View profile</button>
+          {tree(p.id)}
+        </details>
+      ));
+  }
+  return <section className="panel">{people.length ? tree(0) : "No employees yet."}</section>;
+}
+export default function Employees() {
+  const { people, depts, go, filter, demo, today } = useApp();
+  const [q, Q] = useState(""),
+    [term, T] = useState(""),
+    [dept, D] = useState(filter.dept || ""),
+    [status, S] = useState(filter.status || ""),
+    [sort, O] = useState("id"),
+    [dir, R] = useState(1),
+    [page, P] = useState(0),
+    [grid, G] = useState(false),
+    [selected, A] = useState(null),
+    [form, F] = useState(filter.add ? {} : people.find((p) => p.id === filter.edit));
+  useEffect(() => {
+    const t = setTimeout(() => T(q.toLowerCase()), 220);
+    return () => clearTimeout(t);
+  }, [q]);
+  const rows = people
+    .filter(
+      (p) =>
+        (name(p) + " " + p.email + " " + p.employeeCode + " " + p.jobTitle).toLowerCase().includes(term) &&
+        (!dept || p.departmentId == dept) &&
+        (!status || p.active === (status === "Active")) &&
+        (!filter.since || (p.joiningDate >= filter.since && p.joiningDate <= filter.until)) &&
+        (!filter.month || p.joiningDate.startsWith(filter.month)),
+    )
+    .sort((a, b) => dir * String(a[sort]).localeCompare(String(b[sort]), "en", { numeric: true }));
+  const visible = rows.slice(page * 10, page * 10 + 10);
+  const person = (p) => (
+    <button onClick={() => A(p)}>
+      <Avatar p={p} />
+      <span>
+        {name(p)}
+        <small>{p.employeeCode}</small>
+      </span>
+    </button>
+  );
+  return (
+    <>
+      <div className="row">
+        <Export
+          title="Employees"
+          rows={rows.map((p) => ({
+            ID: p.employeeCode,
+            Name: name(p),
+            Email: p.email,
+            Department: p.departmentName,
+            Job: p.jobTitle,
+            Joined: p.joiningDate,
+            Salary: p.salary,
+            Active: p.active,
+          }))}
+        />
+        {!demo && (
+          <button className="primary" onClick={() => F({})}>
+            Add employee
+          </button>
+        )}
+      </div>
+      <section className="panel">
+        <div className="actions" onChange={() => P(0)}>
+          <input
+            aria-label="Search employees"
+            placeholder="Search employees"
+            value={q}
+            onChange={(e) => Q(e.target.value)}
+          />
+          <select aria-label="Department" value={dept} onChange={(e) => D(e.target.value)}>
+            <option value="">All teams</option>
+            {depts.map((d) => (
+              <option key={d.id} value={d.id}>
+                {d.name}
+              </option>
+            ))}
+          </select>
+          <select aria-label="Status" value={status} onChange={(e) => S(e.target.value)}>
+            <option value="">All statuses</option>
+            <option>Active</option>
+            <option>Inactive</option>
+          </select>
+          <select aria-label="Sort" onChange={(e) => O(e.target.value)}>
+            {["id", "firstName", "lastName", "salary", "joiningDate"].map((x) => (
+              <option key={x}>{x}</option>
+            ))}
+          </select>
+          <button onClick={() => R(-dir)}>{dir === 1 ? "Ascending ↑" : "Descending ↓"}</button>
+          <button onClick={() => G(!grid)}>{grid ? "Table" : "Grid"}</button>
+        </div>
+        <div className="printOnly">
+          <Table
+            heads={["ID", "Name", "Team", "Job", "Salary", "Status"]}
+            rows={rows.map((p) => [
+              p.employeeCode,
+              name(p),
+              p.departmentName,
+              p.jobTitle,
+              money(p.salary),
+              p.active ? "Active" : "Inactive",
+            ])}
+          />
+        </div>
+        <div className="noPrint">
+          {grid && visible.length ? (
+            <div className="cards">
+              {visible.map((p) => (
+                <section className="panel" key={p.id}>
+                  {person(p)}
+                  <p>{p.jobTitle}</p>
+                  {p.departmentName}
+                </section>
+              ))}
+            </div>
+          ) : (
+            <Table
+              heads={["Employee", "Team", "Role", "Salary", "Status"]}
+              rows={visible.map((p) => [
+                person(p),
+                p.departmentName,
+                p.jobTitle,
+                money(p.salary),
+                <Status value={p.active ? "Active" : "Inactive"} />,
+              ])}
+            />
+          )}
+        </div>
+        <div className="row">
+          {rows.length} records · Page {page + 1}
+          <div>
+            <button disabled={!page} onClick={() => P(page - 1)}>
+              Previous
+            </button>
+            <button disabled={page * 10 + 10 >= rows.length} onClick={() => P(page + 1)}>
+              Next
+            </button>
+          </div>
+        </div>
+      </section>
+      {selected && (
+        <Modal title="Employee details" close={() => A(null)}>
+          <Profile employee={selected} />
+        </Modal>
+      )}
+      {form && !demo && (
+        <Modal title={form.id ? "Edit employee" : "New employee"} close={() => F(null)}>
+          {!depts.length ? (
+            <button onClick={() => go("Departments")}>Create a department first →</button>
+          ) : (
+            <Form
+              label="Save employee"
+              submit={async (v) => {
+                v.active = v.active === "true";
+                await (form.id ? api.put("/employees/" + form.id, v) : api.post("/employees", v));
+                F(null);
+                go("Employees");
+              }}
+            >
+              {["firstName", "lastName", "email", "jobTitle", "salary", "joiningDate"].map((k, i) => (
+                <Input
+                  key={k}
+                  id={k}
+                  value={form[k]}
+                  title={
+                    ["First name", "Last name", "Work email", "Job title", "Salary (INR)", "Joining date"][i]
+                  }
+                  type={["text", "text", "email", "text", "number", "date"][i]}
+                  maxLength={[80, 80, 160, 100][i]}
+                  min={i === 4 ? 0 : undefined}
+                  step={i === 4 ? 0.01 : undefined}
+                  max={i === 5 ? today : undefined}
+                />
+              ))}
+              <Input
+                id="departmentId"
+                title="Department"
+                value={form.departmentId}
+                options={depts.map((d) => [d.id, d.name])}
+              />
+              <Input
+                id="active"
+                title="Status"
+                value={String(form.active ?? true)}
+                options={[
+                  ["true", "Active"],
+                  ["false", "Inactive"],
+                ]}
+              />
+            </Form>
+          )}
+        </Modal>
+      )}
+    </>
+  );
 }

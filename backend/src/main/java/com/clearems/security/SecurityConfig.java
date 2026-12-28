@@ -1,60 +1,77 @@
 package com.clearems.security;
 
-import org.springframework.beans.factory.annotation.Value;
+import jakarta.servlet.*;
+import jakarta.servlet.http.*;
+import java.io.IOException;
 import org.springframework.context.annotation.*;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
-import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
-import org.springframework.security.config.http.SessionCreationPolicy;
-import org.springframework.security.core.userdetails.*;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.security.provisioning.InMemoryUserDetailsManager;
-import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.*;
+import org.springframework.security.web.access.intercept.AuthorizationFilter;
 import org.springframework.security.web.savedrequest.NullRequestCache;
+import org.springframework.web.filter.OncePerRequestFilter;
 
 @Configuration
-@EnableWebSecurity
 public class SecurityConfig {
-    @Bean
-    public PasswordEncoder passwordEncoder() { return new BCryptPasswordEncoder(); }
 
-    @Bean
-    public UserDetailsService users(PasswordEncoder encoder,
-        @Value("${app.demo-only}") boolean demoOnly,
-        @Value("${app.admin-password}") String adminPassword,
-        @Value("${app.hr-password}") String hrPassword) {
-        // Public deployment has ONLY a read-only demo account. Local admin/HR are not registered there.
-        UserDetails demo = User.withUsername("demo").password(encoder.encode("demo-view")).roles("DEMO").build();
-        if (demoOnly) return new InMemoryUserDetailsManager(demo);
-        return new InMemoryUserDetailsManager(demo,
-            User.withUsername("admin").password(encoder.encode(adminPassword)).roles("ADMIN").build(),
-            User.withUsername("hr").password(encoder.encode(hrPassword)).roles("HR").build());
-    }
+  @Bean
+  PasswordEncoder encoder() {
+    return new BCryptPasswordEncoder(12);
+  }
 
-    @Bean
-    public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
-        http.csrf(csrf -> csrf.disable()) // Stateless API, explicit Authorization header; no cookies or browser login challenge.
-            .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-            .requestCache(c -> c.requestCache(new NullRequestCache()))
-            .httpBasic(b -> b.authenticationEntryPoint((req, res, ex) -> writeError(res, 401, "Invalid credentials or not logged in.")))
-            .exceptionHandling(e -> e
-                .authenticationEntryPoint((req, res, ex) -> writeError(res, 401, "Login required."))
-                .accessDeniedHandler((req, res, ex) -> writeError(res, 403, "You do not have permission.")))
-            .authorizeHttpRequests(auth -> auth
-                .requestMatchers("/", "/index.html", "/assets/**", "/favicon.svg", "/actuator/health", "/error").permitAll()
-                .requestMatchers(HttpMethod.GET, "/api/auth/me", "/api/employees", "/api/employees/*", "/api/departments", "/api/leaves", "/api/dashboard").hasAnyRole("ADMIN", "HR", "DEMO")
-                .requestMatchers(HttpMethod.DELETE, "/api/**").hasRole("ADMIN")
-                .requestMatchers(HttpMethod.POST, "/api/employees", "/api/departments", "/api/leaves").hasAnyRole("ADMIN", "HR")
-                .requestMatchers(HttpMethod.PUT, "/api/employees/*", "/api/departments/*").hasAnyRole("ADMIN", "HR")
-                .requestMatchers(HttpMethod.PATCH, "/api/leaves/*/decision").hasAnyRole("ADMIN", "HR")
-                .anyRequest().denyAll());
-        return http.build();
-    }
-    private static void writeError(jakarta.servlet.http.HttpServletResponse response, int status, String detail)
-        throws java.io.IOException {
-        response.setStatus(status);
-        response.setContentType("application/problem+json");
-        response.getWriter().write("{\"status\":" + status + ",\"detail\":\"" + detail + "\"}");
-    }
+  @Bean
+  SecurityFilterChain chain(HttpSecurity http, Accounts accounts) throws Exception {
+    http
+      .headers(h ->
+        h.contentSecurityPolicy(c ->
+          c.policyDirectives(
+            "default-src 'self'; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"
+          )
+        )
+      )
+      .requestCache(c -> c.requestCache(new NullRequestCache()))
+      .logout(c -> c.logoutUrl("/api/logout").logoutSuccessHandler((r, s, a) -> s.setStatus(204)))
+      .exceptionHandling(c ->
+        c
+          .authenticationEntryPoint((r, s, e) -> s.setStatus(401))
+          .accessDeniedHandler((r, s, e) -> s.setStatus(403))
+      )
+      .addFilterBefore(
+        new OncePerRequestFilter() {
+          protected void doFilterInternal(HttpServletRequest r, HttpServletResponse s, FilterChain chain)
+            throws IOException, ServletException
+          {
+            if (accounts.stale()) {
+              if (r.getSession(false) != null) r.getSession().invalidate();
+              s.setStatus(401);
+              return;
+            }
+            chain.doFilter(r, s);
+          }
+        },
+        AuthorizationFilter.class
+      )
+      .authorizeHttpRequests(a ->
+        a
+          .requestMatchers("/", "/index.html", "/assets/**", "/favicon.svg", "/actuator/health", "/error")
+          .permitAll()
+          .requestMatchers(HttpMethod.GET, "/api/auth/session", "/api/auth/csrf")
+          .permitAll()
+          .requestMatchers(HttpMethod.POST, "/api/auth/login", "/api/auth/forgot", "/api/auth/reset")
+          .permitAll()
+          .requestMatchers("/api/admin/**")
+          .hasRole("ADMIN")
+          .requestMatchers(HttpMethod.DELETE, "/api/**")
+          .hasRole("ADMIN")
+          .requestMatchers("/api/self/**", "/api/auth/me")
+          .authenticated()
+          .requestMatchers("/api/**")
+          .hasAnyRole("ADMIN", "HR")
+          .anyRequest()
+          .denyAll()
+      );
+    return http.build();
+  }
 }
