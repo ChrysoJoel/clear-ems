@@ -209,6 +209,8 @@ class ApiIntegrationTest {
     String password = java.util.UUID.randomUUID().toString();
     db.update("update accounts set digest=? where login=?", accounts.hash(password), email);
     var self = login(email, password);
+    mvc.perform(post("/api/employees/import").with(self)).andExpect(status().isForbidden());
+    mvc.perform(get("/api/employees/import/history").with(self)).andExpect(status().isForbidden());
     mvc.perform(get("/api/self/profile").with(self)).andExpect(jsonPath("$.id").value(id));
     for (String path : java.util.List.of(
       "/api/employees",
@@ -334,5 +336,77 @@ class ApiIntegrationTest {
     mvc.perform(delete("/api/employees/" + id).with(admin)).andExpect(status().isNoContent());
     mvc.perform(delete("/api/admin/erase/" + id).with(admin)).andExpect(status().isOk());
     mvc.perform(delete("/api/departments/" + key).with(admin)).andExpect(status().isNoContent());
+  }
+
+  @Test
+  void tenEmployeesAreAtomicAndNeverOverwriteRecords() throws Exception {
+    var hr = login("hr", "test-hr-only");
+    db.update("insert into departments(name) values('Import Team')");
+    var rows = new java.util.ArrayList<Map<String, String>>();
+    for (int i = 0; i < 10; i++) rows.add(
+      new java.util.HashMap<>(
+        Map.of(
+          "firstName",
+          "QA",
+          "lastName",
+          "User " + i,
+          "email",
+          "batch" + i + "@example.test",
+          "department",
+          "import team",
+          "jobTitle",
+          "Developer",
+          "salary",
+          "50200.50",
+          "joiningDate",
+          "2024-02-29",
+          "status",
+          i == 9 ? "Inactive" : "Active"
+        )
+      )
+    );
+    var path = "/api/employees/import";
+    String good = json.writeValueAsString(Map.of("rows", rows));
+    mvc
+      .perform(
+        post(path + "/preview")
+          .with(hr)
+          .contentType(MediaType.APPLICATION_JSON)
+          .content(good)
+      )
+      .andExpect(status().isOk())
+      .andExpect(jsonPath("$.created").value(0));
+    rows.get(9).put("email", "BATCH0@example.test");
+    rows.get(9).put("salary", "-5");
+    rows.get(9).put("department", "missing");
+    rows.get(9).put("joiningDate", "2023-02-29");
+    mvc
+      .perform(
+        post(path)
+          .with(hr)
+          .contentType(MediaType.APPLICATION_JSON)
+          .content(json.writeValueAsString(Map.of("rows", rows)))
+      )
+      .andExpect(jsonPath("$.created").value(0))
+      .andExpect(jsonPath("$.errors[0][0]").exists())
+      .andExpect(jsonPath("$.errors[9][3]").exists());
+    org.junit.jupiter.api.Assertions.assertEquals(
+      0,
+      db.queryForObject("select count(*) from employees where email like 'batch%'", Integer.class)
+    );
+    mvc
+      .perform(post(path).with(hr).contentType(MediaType.APPLICATION_JSON).content(good))
+      .andExpect(jsonPath("$.created").value(10));
+    mvc
+      .perform(post(path).with(hr).contentType(MediaType.APPLICATION_JSON).content(good))
+      .andExpect(jsonPath("$.created").value(0));
+    org.junit.jupiter.api.Assertions.assertEquals(
+      10,
+      db.queryForObject(
+        "select count(*) from accounts a join employees e on e.id=a.employee_id where a.login like 'batch%' and a.authority='EMPLOYEE' and a.digest is null and a.enabled=e.active",
+        Integer.class
+      )
+    );
+    mvc.perform(get(path + "/history").with(hr)).andExpect(jsonPath("$[0]").exists());
   }
 }

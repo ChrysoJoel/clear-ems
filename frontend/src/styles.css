@@ -833,3 +833,57 @@ details {
     display: none;
   }
 }
+dialog:has(.bulk) {
+  width: min(94vw, 900px);
+  max-height: 90dvh;
+}
+.bulk .filedrop {
+  background: var(--bg);
+  border: 1px dashed var(--brand);
+  padding: 14px;
+  border-radius: 12px;
+  margin: 14px 0;
+}
+.bulk textarea {
+  padding: 12px;
+  resize: vertical;
+  width: 100%;
+  font: inherit;
+  border-radius: 9px;
+  background: var(--bg);
+  color: var(--ink);
+  border: 1px solid var(--line);
+}
+.bulk .scroll {
+  max-height: 48vh;
+}
+.bulk th {
+  position: sticky;
+  top: 0;
+}
+.bulk td:nth-child(2) {
+  min-width: 160px;
+}
+.bulk tr:has([role="alert"]) {
+  background: color-mix(in srgb, var(--red) 7%, var(--card));
+}
+.bulk .wide {
+  justify-content: center;
+}
+.bulk label {
+  min-width: 0;
+}
+.bulk .filedrop {
+  cursor: pointer;
+}
+.bulk .filedrop:focus-within {
+  outline: 2px solid var(--brand);
+}
+.bulk-file {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+  min-height: 0;
+  padding: 0;
+}

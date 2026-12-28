@@ -48,3 +48,15 @@ See [architecture and API](docs/API.md), [deployment and rollback](docs/DEPLOYME
 The production profile uses Neon PostgreSQL with a separate Flyway migration location (db/pg), secure cookies and no development mailbox. Set SPRING_PROFILES_ACTIVE=production, LIVE_JDBC_URL (JDBC with sslmode=verify-full and Java trust roots), LIVE_DB_USER, LIVE_DB_PASSWORD, APP_ORIGIN, COOKIE_SECURE=true, APP_DEMO_ONLY=false. Leave the bootstrap password variables unset after provisioning. In Accounts, choose Create access link and deliver it privately to the verified recipient. Links expire after 30 minutes. Without SMTP, administrators manage employee resets. Use Settings to rotate signed-in passwords.
 
 Deploy only after Verify Clear EMS passes. Back up via a private Neon branch before schema changes. Restore into a separate branch and check data before switching the service. Never run the previous Basic-auth demo against live employee data. See docs/DEPLOYMENT.md for local alternatives.
+
+## Import employees together
+
+Sign in as Admin or HR. Open **Employees → Import employees**. Download the Excel or CSV template, or paste cells directly. Only the first worksheet is read. Limit each batch to 1,000 employees and each file to 2 MB.
+
+| First Name | Last Name | Email | Department | Job Title | Salary | Joining Date | Status |
+|---|---|---|---|---|---|---|---|
+| Maya | Patel | maya@example.test | Engineering | Analyst | 48000 | 2025-04-01 | Active |
+
+Create departments before importing. Use a unique work email, an existing department name, a plain monthly INR amount, an Excel date or YYYY-MM-DD, and Active or Inactive. Include all eight columns. Headers are optional for paste in the order above. Use values rather than formulas.
+
+**Preview import** checks every row without writing. Correct flagged rows in the source and preview again. **Confirm import** revalidates and creates all records in one transaction. Existing employees are never updated. Each record receives an employee ID and a linked Employee login with no initial password. An administrator can distribute single-use links from Accounts. No bulk emails are sent. Use History to review the last 30 completed batches.

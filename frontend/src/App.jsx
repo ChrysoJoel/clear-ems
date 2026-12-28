@@ -131,9 +131,9 @@ function Workspace({ user, enter, theme }) {
     if (busy || demo) return;
     B(true);
     try {
-      await fn();
+      const result = await fn();
       R((n) => n + 1);
-      T("Changes saved");
+      T(typeof result === "string" ? result : "Changes saved");
     } catch (e) {
       T(e.message);
       if (document.querySelector("dialog")) alert(e.message);

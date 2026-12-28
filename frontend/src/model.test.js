@@ -21,3 +21,23 @@ test("demo scopes records and has no accounts", () => {
 test("spreadsheet formulas and quotes escaped", () => {
   assert.equal(csv([{ Name: '=A"1' }]), '"Name"\r\n"\'=A""1"');
 });
+
+import { parseText, headers, records, template, readFile } from "./importData.js";
+test("CSV quotes, BOM, empty lines and pasted tabs", () => {
+  const row = ["Ann", "Doe", "ann@example.test", "Tech", "Developer", "40000", "2024-02-29", "Active"];
+  assert.equal(records(parseText(row.join("\t")))[0].row.email, row[2]);
+  const data = records(
+    parseText(
+      "\uFEFF" + headers.join(",") + "\r\n\r\n" + row.join(",").replace("Developer", '"Developer, Senior"'),
+    ),
+  );
+  assert.equal(data[0].line, 3);
+  assert.equal(data[0].row.jobTitle, "Developer, Senior");
+  assert.throws(() => records([row.slice(1)]));
+  assert.throws(() => records(Array(1001).fill(row)));
+});
+test("Excel template round trip", async () => {
+  const f = await template();
+  const result = await readFile(new File([f], "batch.xlsx"));
+  assert.deepEqual(result[0], headers);
+});
